@@ -85,6 +85,34 @@ export class MediaService {
       createData.mediaCollectionId = mediaCollectionId;
     }
 
+    // Collection imports are repeatable: reuse an existing TMDB movie and only
+    // attach it when it is currently standalone. Never overwrite its metadata.
+    if (dto.tmdbId) {
+      const existingMedia = await this.prisma.media.findUnique({
+        where: { tmdbId: dto.tmdbId },
+      });
+      if (existingMedia) {
+        if (
+          mediaCollectionId &&
+          existingMedia.mediaCollectionId !== mediaCollectionId
+        ) {
+          if (existingMedia.mediaCollectionId !== null) {
+            throw new BadRequestException(
+              'This media item already belongs to another collection.',
+            );
+          }
+          return this.prisma.media.update({
+            where: { id: existingMedia.id },
+            data: {
+              mediaCollectionId,
+              collectionPosition: dto.collectionPosition ?? null,
+            },
+          });
+        }
+        return existingMedia;
+      }
+    }
+
     const createdMedia = await this.prisma.media.create({ data: createData });
 
     // If requested, import other movies from the TMDb collection (best-effort matching by title/releaseYear)

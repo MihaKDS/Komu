@@ -1,7 +1,11 @@
-import { Condition } from '@prisma/client';
+import { Condition, Edition } from '@prisma/client';
 import { IsArray, IsBoolean, IsEnum, IsNumber, IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class UpdateCopyDto {
+
+  @IsOptional()
+  @IsEnum(Edition)
+  edition?: Edition;
 
   @IsBoolean()
   canSell: boolean;

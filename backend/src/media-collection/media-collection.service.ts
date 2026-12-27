@@ -29,6 +29,18 @@ export class MediaCollectionService {
     });
   }
 
+  async findByTmdbId(tmdbId: number) {
+    return this.prisma.mediaCollection.findUnique({
+      where: { tmdbId },
+      include: {
+        medias: {
+          select: { id: true, tmdbId: true, collectionPosition: true },
+          orderBy: { collectionPosition: 'asc' },
+        },
+      },
+    });
+  }
+
 async create(dto: CreateMediaCollectionDto) {
 
   const title = dto.title.trim();

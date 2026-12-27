@@ -33,6 +33,11 @@ export class MediaCollectionController {
     return this.mediaCollectionService.search(query);
   }
 
+  @Get('tmdb/:tmdbId')
+  findByTmdbId(@Param('tmdbId', ParseIntPipe) tmdbId: number) {
+    return this.mediaCollectionService.findByTmdbId(tmdbId);
+  }
+
 
   @UseGuards(JwtAuthGuard)
   @Post()

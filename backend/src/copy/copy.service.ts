@@ -370,7 +370,20 @@ async findByMediaId(mediaId: number): Promise<PublicCopyDto[]> {
       throw new BadRequestException('Volumes can only be assigned to comic copies.');
     }
 
+    if (dto.edition !== undefined) {
+      const validEditions =
+        copy.media.category === 'MUSIC'
+          ? ['CD', 'VINYL']
+          : ['BOOK', 'COMIC'].includes(copy.media.category)
+            ? ['SOFT_COVER', 'HARD_COVER']
+            : ['DVD', 'BLURAY', 'UHD_4K'];
+      if (!validEditions.includes(dto.edition)) {
+        throw new BadRequestException('Edition is not valid for this media category.');
+      }
+    }
+
     const copyData: Prisma.CopyUpdateInput = {
+      edition: dto.edition,
       listingNote: dto.listingNote ? dto.listingNote : null,
       condition: dto.condition,
 
