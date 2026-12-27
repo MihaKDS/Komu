@@ -1,143 +1,102 @@
 <template>
   <div class="boxset-details">
     <Breadcrumbs :title="displayTitle" />
+    <div v-if="!boxSet" class="loading">Loading box set...</div>
 
-    <div v-if="!boxSet" class="loading">
-      Loading box set...
-    </div>
-
-    <div v-else>
-      <div class="title-row">
-        <h1>{{ displayTitle }}</h1>
-        <button
-          v-if="canEdit"
-          type="button"
-          @click="toggleEditing"
-        >
-          {{ isEditing ? 'Done' : 'Edit' }}
-        </button>
-      </div>
-
-      <p v-if="boxSet.listingNote">{{ boxSet.listingNote }}</p>
-
-      <div class="boxset-summary">
-        <p>Contains {{ boxSet.medias.length }} items</p>
-        <p v-if="boxSet.canSell" class="sell-tag">Selling whole box for €{{ boxSet.sellPrice }}</p>
-      </div>
-
-      <div class="boxset-media">
-        <h2>Items</h2>
-        <div v-for="media in boxSet.medias" :key="media.id" class="media-row">
-          <RouterLink :to="{ name: 'media', params: { id: media.id }, query: { from: 'collection' } }">
-            {{ media.collectionPosition ? `${media.collectionPosition}. ` : '' }}{{ media.title }}|{{ media.releaseYear }}
-          </RouterLink>
-          <button
-            v-if="canEdit && isEditing"
-            type="button"
-            class="danger-btn"
-            :disabled="removingMediaId === media.id || addingMedia"
-            @click="removeMedia(media.id)"
-          >
-            {{ removingMediaId === media.id ? 'Removing...' : 'Remove' }}
-          </button>
-        </div>
-      </div>
-        <div class="form-row" v-if="canEdit">
-          <div class="nested-fields">
-          <label>
-            <input class="checkboxSell" type="checkbox" v-model="boxSetForm.canSell" />
-            Sell boxset
-          </label>
-            <label>Price</label>
-            <input class="inputPrice" v-model.number="boxSetForm.sellPrice" type="number" min="0.01">
-            <button
-          type="button"
-          :disabled="savingBoxSet"
-          @click="saveBoxSet"
-        >
-          {{ savingBoxSet ? 'Saving...' : 'Save changes' }}
-        </button>
+    <main v-else class="boxset-overview">
+      <header class="page-heading">
+        <button type="button" class="back-button" @click="goBack">← Back</button>
+        <h1>Edit BoxSet</h1>
+        <details v-if="canEdit" class="settings-menu">
+          <summary>Settings</summary>
+          <div class="settings-options">
+            <button type="button" class="settings-delete" :disabled="deletingBoxSet" @click="removeBoxSet">Delete BoxSet</button>
           </div>
-        </div>
-      <section v-if="canEdit && isEditing" class="edit-section">
-        <h2>Edit box set</h2>
+        </details>
+      </header>
 
-        <div class="form-row">
-          <label>Title</label>
-          <input
-            v-model="boxSetForm.name"
-            type="text"
-            placeholder="Optional box set title"
-          >
+      <section class="boxset-identity">
+        <PhysicalMediaVisual class="boxset-visual" type="BOXSET" :format="boxSet.copies?.[0]?.edition || 'BLURAY'" :category="boxSetCategory || 'MOVIE'" :cover-image="posterSource(boxSet.medias?.[0]?.poster, boxSetCategory)" :cover-alt="displayTitle" />
+        <div class="identity-copy">
+          <h2>{{ displayTitle }}</h2>
+          <p>{{ boxSet.medias.length }} {{ boxSet.medias.length === 1 ? 'movie' : 'movies' }}</p>
+          <p v-if="formatSummary">{{ formatSummary }}</p>
+          <span class="boxset-id">BoxSet #{{ boxSet.id }}</span>
         </div>
-
-        <div class="form-row">
-          <label>Listing note</label>
-          <textarea
-            v-model="boxSetForm.listingNote"
-            rows="2"
-            placeholder="Complete box set with slipcase"
-          />
-        </div>
-
-        <button
-          type="button"
-          :disabled="savingBoxSet"
-          @click="saveBoxSet"
-        >
-          {{ savingBoxSet ? 'Saving...' : 'Save box set details' }}
-        </button>
-
-        <div class="form-row" v-if="is4K">
-          <label>
-            <input type="checkbox" v-model="addForm.includesBluRay" />
-            Includes Blu-ray
-          </label>
-        </div>
-        <hr>
-        <div class="form-row">
-          <h3>Add movies</h3>
-          <MediaSearch
-              :category="boxSetCategory"
-              :exclude-ids="excludeMediaIds"
-              @selected="addItem"
-          />
-        </div>
-
-        <div v-if="addForm.items.length" class="selected-items">
-          <div v-for="item in addForm.items" :key="item.id" class="selected-item">
-            <span>{{ item.title }} | {{ item.releaseYear }}</span>
-            <button type="button" class="danger-btn" @click="removeItem(item.id)">Remove</button>
-          </div>
-        </div>
-        <div class="form-row">
-          <label>Edition</label>
-          <select v-model="addForm.edition">
-            <option value="DVD">DVD</option>
-            <option value="BLURAY">Blu-ray</option>
-            <option value="UHD_4K">4K UHD</option>
-          </select>
-        </div>
-        <button
-          type="button"
-          :disabled="addForm.items.length === 0 || addingMedia"
-          @click="saveAddedMedia"
-        >
-          {{ addingMedia ? 'Adding...' : 'Add selected movies' }}
-        </button>
-        <button
-          type="button"
-          class="danger-btn delete-boxset-btn"
-          :disabled="deletingBoxSet || addingMedia || removingMediaId !== null"
-          @click="removeBoxSet"
-        >
-          {{ deletingBoxSet ? 'Deleting...' : 'Delete box set (and all copies)' }}
-        </button>
-        <p v-if="errorMessage" class="error-message">{{ errorMessage }}</p>
       </section>
-      <section v-else-if="auth.user.value" class="read-only-note">
-      </section>
-    </div>
+
+      <div v-if="canEdit" class="boxset-actions">
+        <button type="button" @click="openModal('contents')">Manage contents</button>
+        <button type="button" @click="openModal('add')">Add {{ categoryItemLabel }}</button>
+        <button type="button" @click="openDetailsModal">Edit BoxSet details</button>
+        <button type="button" class="sale-action" @click="openSaleModal">{{ boxSet.canSell ? `Selling: €${boxSet.sellPrice}` : 'Offer for sale' }}</button>
+      </div>
+      <p v-if="boxSet.listingNote" class="overview-note">{{ boxSet.listingNote }}</p>
+      <p v-if="errorMessage" class="error-message">{{ errorMessage }}</p>
+
+      <Teleport to="body">
+        <div v-if="activeModal === 'contents'" class="modal-overlay" @click.self="closeModal">
+          <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="contents-title">
+            <header class="modal-heading"><h2 id="contents-title">Manage contents</h2><button type="button" class="close-button" aria-label="Close" @click="closeModal">×</button></header>
+            <p v-if="!boxSet.medias.length" class="empty-state">This BoxSet has no movies yet.</p>
+            <div v-else class="contents-list">
+              <div v-for="media in boxSet.medias" :key="media.id" class="content-row">
+                <RouterLink :to="{ name: 'media', params: { id: media.id }, query: { from: 'collection' } }">
+                  <span>{{ media.collectionPosition ? `${media.collectionPosition}. ` : '' }}{{ media.title }}</span>
+                  <small v-if="media.releaseYear">{{ media.releaseYear }}</small>
+                </RouterLink>
+                <button type="button" class="danger-btn" :disabled="removingMediaId === media.id || addingMedia" @click="removeMedia(media.id)">{{ removingMediaId === media.id ? 'Removing…' : 'Remove' }}</button>
+              </div>
+            </div>
+            <p v-if="errorMessage" class="error-message">{{ errorMessage }}</p>
+          </section>
+        </div>
+
+        <div v-if="activeModal === 'add'" class="modal-overlay" @click.self="closeModal">
+          <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="add-media-title">
+            <header class="modal-heading"><h2 id="add-media-title">Add {{ categoryItemLabel }}</h2><button type="button" class="close-button" aria-label="Close" @click="closeModal">×</button></header>
+            <div class="form-row">
+              <label>Search media</label>
+              <MediaSearch :category="boxSetCategory" :exclude-ids="excludeMediaIds" @selected="addItem" />
+            </div>
+            <div v-if="addForm.items.length" class="selected-items">
+              <div v-for="item in addForm.items" :key="item.id" class="selected-item">
+                <span>{{ item.title }}<small v-if="item.releaseYear"> · {{ item.releaseYear }}</small></span>
+                <button type="button" class="danger-btn" @click="removeItem(item.id)">Remove</button>
+              </div>
+            </div>
+            <p v-else class="empty-state">Search and select one or more {{ categoryItemLabel }} to add.</p>
+            <div class="form-row">
+              <label for="add-edition">Format / Edition</label>
+              <select id="add-edition" v-model="addForm.edition"><option value="DVD">DVD</option><option value="BLURAY">Blu-ray</option><option value="UHD_4K">4K UHD</option></select>
+            </div>
+            <div v-if="is4K" class="form-row checkbox-row"><label><input type="checkbox" v-model="addForm.includesBluRay"> Includes Blu-ray</label></div>
+            <p v-if="errorMessage" class="error-message">{{ errorMessage }}</p>
+            <footer class="modal-actions"><button type="button" class="primary-button" :disabled="addForm.items.length === 0 || addingMedia" @click="saveAddedMedia">{{ addingMedia ? 'Adding…' : `Add selected ${categoryItemLabel}` }}</button><button type="button" @click="closeModal">Cancel</button></footer>
+          </section>
+        </div>
+
+        <div v-if="activeModal === 'details'" class="modal-overlay" @click.self="closeModal">
+          <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="details-title">
+            <header class="modal-heading"><h2 id="details-title">Edit BoxSet details</h2><button type="button" class="close-button" aria-label="Close" @click="closeModal">×</button></header>
+            <div class="form-row"><label for="boxset-name">BoxSet title</label><input id="boxset-name" v-model="detailsForm.name" type="text" maxlength="100" placeholder="Optional BoxSet title"></div>
+            <div class="form-row"><label for="boxset-note">Listing note</label><textarea id="boxset-note" v-model="detailsForm.listingNote" rows="3" maxlength="100" placeholder="Complete box set with slipcase" /></div>
+            <p v-if="errorMessage" class="error-message">{{ errorMessage }}</p>
+            <footer class="modal-actions"><button type="button" class="primary-button" :disabled="savingBoxSet" @click="saveBoxSetDetails">{{ savingBoxSet ? 'Saving…' : 'Save details' }}</button><button type="button" @click="closeModal">Cancel</button></footer>
+          </section>
+        </div>
+
+        <div v-if="activeModal === 'sale'" class="modal-overlay" @click.self="closeModal">
+          <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="sale-title">
+            <header class="modal-heading"><h2 id="sale-title">{{ boxSet.canSell ? 'Edit sale listing' : 'Offer BoxSet for sale' }}</h2><button type="button" class="close-button" aria-label="Close" @click="closeModal">×</button></header>
+            <div class="form-row"><label for="boxset-price">Set price</label><div class="price-entry"><input id="boxset-price" v-model.number="saleForm.sellPrice" type="number" min="0.01" step="0.01"><span>€</span></div></div>
+            <div class="form-row"><label for="sale-note">Listing note</label><textarea id="sale-note" v-model="saleForm.listingNote" rows="3" maxlength="100" placeholder="Complete box set with slipcase" /></div>
+            <p v-if="errorMessage" class="error-message">{{ errorMessage }}</p>
+            <footer class="modal-actions"><button type="button" class="primary-button" :disabled="savingBoxSet" @click="saveSaleListing">{{ savingBoxSet ? 'Saving…' : boxSet.canSell ? 'Save listing' : 'Start selling' }}</button><button v-if="boxSet.canSell" type="button" class="danger-btn" :disabled="savingBoxSet" @click="stopSelling">Stop selling</button><button type="button" @click="closeModal">Cancel</button></footer>
+          </section>
+        </div>
+      </Teleport>
+    </main>
   </div>
 </template>
 
@@ -148,84 +107,105 @@ import { useAuth } from '../composables/useAuth';
 
 import Breadcrumbs from '../components/layout/Breadcrumbs.vue';
 import MediaSearch from '../components/media/MediaSearch.vue';
+import PhysicalMediaVisual from '../components/ui/PhysicalMediaVisual.vue';
 import { addBoxSetMedia, deleteBoxSet, getBoxSetById, removeBoxSetMedia, updateBoxSet } from '../api/boxsetAPI.js';
 
 const route = useRoute();
 const router = useRouter();
 const auth = useAuth();
 const boxSet = ref(null);
-const isEditing = ref(false);
 const savingBoxSet = ref(false);
 const addingMedia = ref(false);
 const removingMediaId = ref(null);
 const deletingBoxSet = ref(false);
 const errorMessage = ref('');
+const activeModal = ref(null);
 
-const boxSetForm = reactive({
-  name: '',
-  listingNote: '',
-  canSell: false,
-  sellPrice: null,
-  canRent: false,
-});
+const detailsForm = reactive({ name: '', listingNote: '' });
+const saleForm = reactive({ listingNote: '', canSell: false, sellPrice: null, canRent: false });
+const addForm = reactive({ edition: 'BLURAY', includesBluRay: false, items: [] });
 
-const addForm = reactive({
-  edition: 'BLURAY',
-  includesBluRay: false,
-  items: [],
-});
-
-const displayTitle = computed(() => {
-  if (!boxSet.value) {
-    return 'Box Set';
-  }
-  return boxSet.value.name || boxSet.value.title || `Box Set #${boxSet.value.id}`;
-});
-
-const canEdit = computed(() => {
-  if (!boxSet.value || !auth.user.value) {
-    return false;
-  }
-  return boxSet.value.ownerId === auth.user.value.id;
-});
-
+const displayTitle = computed(() => boxSet.value?.name || boxSet.value?.title || (boxSet.value ? `Box Set #${boxSet.value.id}` : 'Box Set'));
+const canEdit = computed(() => Boolean(boxSet.value && auth.user.value && boxSet.value.ownerId === auth.user.value.id));
 const is4K = computed(() => addForm.edition === 'UHD_4K');
-
 const excludeMediaIds = computed(() => {
-  const existing = boxSet.value ? boxSet.value.medias.map((media) => media.id) : [];
-  const selected = addForm.items.map((item) => item.id);
-  return [...existing, ...selected];
+  const existing = boxSet.value?.medias?.map((media) => media.id) ?? [];
+  return [...existing, ...addForm.items.map((item) => item.id)];
 });
-
-const boxSetCategory = computed(() => {
-    return boxSet.value?.medias?.[0]?.category || null;
+const boxSetCategory = computed(() => boxSet.value?.medias?.[0]?.category || 'MOVIE');
+const categoryItemLabel = computed(() => ({ MOVIE: 'movies', TV_SHOW: 'TV shows', BOOK: 'books', COMIC: 'comics', MUSIC: 'music items' })[boxSetCategory.value] || 'items');
+const formatSummary = computed(() => {
+  const formats = [...new Set((boxSet.value?.copies ?? []).map((copy) => editionLabel(copy.edition)).filter(Boolean))];
+  return formats.length ? `Format: ${formats.join(', ')}` : '';
 });
 
 async function loadBoxSet() {
   boxSet.value = await getBoxSetById(route.params.id);
-  syncBoxSetForm();
-  if (route.query.edit === 'true' && canEdit.value) {
-    isEditing.value = true;
-    syncBoxSetForm();
+  syncForms();
+}
+
+function editionLabel(edition) {
+  return ({ DVD: 'DVD', BLURAY: 'Blu-ray', UHD_4K: '4K UHD', SOFT_COVER: 'Soft cover', HARD_COVER: 'Hard cover', CD: 'CD', VINYL: 'Vinyl' })[edition] || edition;
+}
+
+function posterSource(poster, category) {
+  if (!poster) return ['BOOK', 'COMIC', 'MUSIC'].includes(category) ? '/posters/book-placeholder.png' : '/posters/movie-placeholder.png';
+  return poster.startsWith('http') ? poster : `/posters/${poster}`;
+}
+
+function goBack() {
+  router.back();
+}
+
+function syncForms() {
+  if (!boxSet.value) return;
+  detailsForm.name = boxSet.value.name || boxSet.value.title || '';
+  detailsForm.listingNote = boxSet.value.listingNote || '';
+  saleForm.listingNote = boxSet.value.listingNote || '';
+  saleForm.canSell = Boolean(boxSet.value.canSell);
+  saleForm.sellPrice = boxSet.value.sellPrice;
+  saleForm.canRent = Boolean(boxSet.value.canRent);
+}
+
+function openModal(name) {
+  if (name === 'add') {
+    addForm.items.splice(0, addForm.items.length);
+    addForm.edition = boxSet.value?.copies?.[0]?.edition || 'BLURAY';
+    addForm.includesBluRay = false;
   }
+  errorMessage.value = '';
+  activeModal.value = name;
+}
+
+function openDetailsModal() {
+  syncForms();
+  openModal('details');
+}
+
+function openSaleModal() {
+  syncForms();
+  openModal('sale');
+}
+
+function closeModal() {
+  if (savingBoxSet.value || addingMedia.value || removingMediaId.value !== null) return;
+  if (activeModal.value === 'add') addForm.items.splice(0, addForm.items.length);
+  if (activeModal.value === 'details' || activeModal.value === 'sale') syncForms();
+  errorMessage.value = '';
+  activeModal.value = null;
 }
 
 function addItem(media) {
-  addForm.items.push(media);
+  if (!excludeMediaIds.value.includes(media.id)) addForm.items.push(media);
 }
 
 function removeItem(mediaId) {
   const index = addForm.items.findIndex((item) => item.id === mediaId);
-  if (index !== -1) {
-    addForm.items.splice(index, 1);
-  }
+  if (index !== -1) addForm.items.splice(index, 1);
 }
 
 async function saveAddedMedia() {
-  if (!canEdit.value || addForm.items.length === 0) {
-    return;
-  }
-
+  if (!canEdit.value || addForm.items.length === 0) return;
   addingMedia.value = true;
   errorMessage.value = '';
   try {
@@ -235,7 +215,8 @@ async function saveAddedMedia() {
       mediaIds: addForm.items.map((item) => item.id),
     });
     addForm.items.splice(0, addForm.items.length);
-    syncBoxSetForm();
+    syncForms();
+    activeModal.value = null;
   } catch (error) {
     errorMessage.value = error.message || 'Failed to add movies to box set';
   } finally {
@@ -244,15 +225,12 @@ async function saveAddedMedia() {
 }
 
 async function removeMedia(mediaId) {
-  if (!canEdit.value) {
-    return;
-  }
-
+  if (!canEdit.value) return;
   removingMediaId.value = mediaId;
   errorMessage.value = '';
   try {
     boxSet.value = await removeBoxSetMedia(route.params.id, mediaId);
-    syncBoxSetForm();
+    syncForms();
   } catch (error) {
     errorMessage.value = error.message || 'Failed to remove movie from box set';
   } finally {
@@ -260,66 +238,76 @@ async function removeMedia(mediaId) {
   }
 }
 
-function syncBoxSetForm() {
-  if (!boxSet.value) {
-    return;
-  }
-  boxSetForm.name = boxSet.value.name || boxSet.value.title || '';
-  boxSetForm.listingNote = boxSet.value.listingNote || '';
-  boxSetForm.canSell = Boolean(boxSet.value.canSell);
-  boxSetForm.sellPrice = boxSet.value.sellPrice;
-  boxSetForm.canRent = Boolean(boxSet.value.canRent);
-}
-
-function toggleEditing() {
-  isEditing.value = !isEditing.value;
+async function saveBoxSetDetails() {
+  if (!canEdit.value) return;
+  savingBoxSet.value = true;
   errorMessage.value = '';
-  if (isEditing.value) {
-    syncBoxSetForm();
+  try {
+    boxSet.value = await updateBoxSet(route.params.id, {
+      name: detailsForm.name.trim() || null,
+      listingNote: detailsForm.listingNote.trim() || null,
+      canSell: Boolean(boxSet.value.canSell),
+      sellPrice: boxSet.value.canSell ? boxSet.value.sellPrice : null,
+      canRent: Boolean(boxSet.value.canRent),
+    });
+    syncForms();
+    activeModal.value = null;
+  } catch (error) {
+    errorMessage.value = error.message || 'Failed to update BoxSet details';
+  } finally {
+    savingBoxSet.value = false;
   }
 }
 
-async function saveBoxSet() {
-  if (!canEdit.value) {
-    return;
-  }
-
-  if (boxSetForm.canSell && (!boxSetForm.sellPrice || boxSetForm.sellPrice <= 0)) {
+async function saveSaleListing() {
+  const price = Number(saleForm.sellPrice);
+  if (!Number.isFinite(price) || price <= 0) {
     errorMessage.value = 'Sell price must be greater than 0.';
     return;
   }
-
   savingBoxSet.value = true;
   errorMessage.value = '';
-
   try {
     boxSet.value = await updateBoxSet(route.params.id, {
-      name: boxSetForm.name.trim() || null,
-      listingNote: boxSetForm.listingNote.trim() || null,
-      canSell: boxSetForm.canSell,
-      sellPrice: boxSetForm.canSell ? boxSetForm.sellPrice : null,
-      canRent: boxSetForm.canRent,
+      name: boxSet.value.name || boxSet.value.title || null,
+      listingNote: saleForm.listingNote.trim() || null,
+      canSell: true,
+      sellPrice: price,
+      canRent: saleForm.canRent,
     });
-
-    syncBoxSetForm();
-    alert('Box set saved successfully.');
+    syncForms();
+    activeModal.value = null;
   } catch (error) {
-    errorMessage.value = error.message || 'Failed to update box set';
+    errorMessage.value = error.message || 'Failed to save sale listing';
+  } finally {
+    savingBoxSet.value = false;
+  }
+}
+
+async function stopSelling() {
+  savingBoxSet.value = true;
+  errorMessage.value = '';
+  try {
+    boxSet.value = await updateBoxSet(route.params.id, {
+      name: boxSet.value.name || boxSet.value.title || null,
+      listingNote: saleForm.listingNote.trim() || null,
+      canSell: false,
+      sellPrice: null,
+      canRent: saleForm.canRent,
+    });
+    syncForms();
+    activeModal.value = null;
+  } catch (error) {
+    errorMessage.value = error.message || 'Failed to stop selling this BoxSet';
   } finally {
     savingBoxSet.value = false;
   }
 }
 
 async function removeBoxSet() {
-  if (!canEdit.value || deletingBoxSet.value) {
-    return;
-  }
-
+  if (!canEdit.value || deletingBoxSet.value) return;
   const confirmed = window.confirm('Delete this box set and all of its copies from your collection? This cannot be undone.');
-  if (!confirmed) {
-    return;
-  }
-
+  if (!confirmed) return;
   deletingBoxSet.value = true;
   errorMessage.value = '';
   try {
@@ -959,5 +947,60 @@ onMounted(loadBoxSet);
         padding: 5px 8px;
     }
 
+}
+
+/* Compact BoxSet overview and modal editors */
+.boxset-details { width: min(100%, 820px); margin: 0 auto; }
+.boxset-overview { padding: 8px 0 24px; }
+.page-heading { display: flex; align-items: center; gap: 16px; margin-bottom: 22px; }
+.page-heading h1 { flex: 1; margin: 0; color: var(--text-h); font-size: clamp(26px, 3vw, 34px); }
+.back-button { padding: 0; color: var(--text-secondary) !important; background: transparent !important; border: 0 !important; font: inherit; cursor: pointer; }
+.settings-menu { position: relative; }
+.settings-menu summary { padding: 8px 12px; color: var(--text); background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius-small); cursor: pointer; list-style: none; }
+.settings-menu summary::-webkit-details-marker { display: none; }
+.settings-options { position: absolute; z-index: 5; top: calc(100% + 6px); right: 0; min-width: 160px; padding: 5px; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-small); box-shadow: var(--shadow); }
+.settings-delete { width: 100%; color: var(--danger) !important; text-align: left; background: transparent !important; border: 0 !important; }
+.boxset-identity { display: flex; align-items: center; gap: 20px; min-width: 0; margin-bottom: 22px; }
+.boxset-visual.physical-media-visual { --case-width: 94px; --case-height: 122px; flex: 0 0 94px; width: 94px; height: 122px; }
+.identity-copy { min-width: 0; }
+.identity-copy h2 { margin: 0 0 8px; color: var(--text-h); font-size: clamp(20px, 2.6vw, 26px); line-height: 1.2; overflow-wrap: anywhere; }
+.identity-copy p { margin: 4px 0; color: var(--text-secondary); }
+.boxset-id { color: var(--text-muted); font-size: 13px; }
+.boxset-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.boxset-details .boxset-actions button { min-height: 38px; }
+.boxset-actions .sale-action { color: var(--text-h); background: var(--accent-bg); border-color: var(--accent-border); }
+.overview-note { margin: 14px 0; color: var(--text-secondary); line-height: 1.5; }
+.modal-overlay { position: fixed; inset: 0; z-index: 3000; display: grid; place-items: center; overflow-y: auto; overscroll-behavior: contain; padding: 16px; background: rgb(0 0 0 / 64%); }
+.modal-card { display: flex; flex-direction: column; gap: 14px; width: min(560px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; padding: 20px; color: var(--text); background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.modal-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.modal-heading h2 { margin: 0; color: var(--text-h); font-size: 20px; }
+.boxset-details .close-button { width: 36px; min-height: 36px; padding: 0; color: var(--text-muted); background: transparent; border: 0; font-size: 24px; }
+.contents-list { display: flex; flex-direction: column; }
+.content-row { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.content-row:first-child { border-top: 1px solid var(--border); }
+.content-row > a { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; min-width: 0; color: var(--text); text-decoration: none; }
+.content-row > a:hover { color: var(--accent); }
+.content-row small, .selected-item small { color: var(--text-muted); font-size: 12px; }
+.boxset-details .form-row { display: flex; flex-direction: column; gap: 6px; }
+.boxset-details .form-row > label { color: var(--text-secondary); font-size: 13px; font-weight: 500; }
+.boxset-details .form-row input[type="text"], .boxset-details .form-row input[type="number"], .boxset-details .form-row textarea, .boxset-details .form-row select { width: 100%; min-height: 40px; padding: 8px 10px; color: var(--field-text); background: var(--field-bg); border: 1px solid var(--border); border-radius: var(--radius-small); font: inherit; box-sizing: border-box; }
+.boxset-details .form-row textarea { resize: vertical; }
+.boxset-details .checkbox-row > label { display: flex; align-items: center; gap: 8px; }
+.price-entry { display: flex; align-items: center; gap: 8px; }
+.price-entry input { flex: 1; }
+.modal-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.boxset-details .modal-actions .primary-button { color: #fff; background: var(--accent); border-color: var(--accent); }
+.empty-state { margin: 0; padding: 20px; color: var(--text-muted); text-align: center; background: var(--bg-secondary); border-radius: var(--radius-small); }
+
+@media (max-width: 600px) {
+  .page-heading { gap: 10px; }
+  .page-heading h1 { font-size: 24px; }
+  .boxset-identity { align-items: flex-start; gap: 14px; }
+  .boxset-visual.physical-media-visual { --case-width: 76px; --case-height: 98px; flex-basis: 76px; width: 76px; height: 98px; }
+  .boxset-actions button { flex: 1 1 calc(50% - 8px); }
+  .modal-card { padding: 16px; }
+  .content-row { align-items: flex-start; }
+  .modal-actions { flex-direction: column; }
+  .modal-actions button { width: 100%; }
 }
 </style>

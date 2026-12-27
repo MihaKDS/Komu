@@ -1,6 +1,5 @@
 ﻿<template>
     <div class="filter-wrapper">
-
         <!-- Filter toggle -->
         <button
             type="button"
@@ -24,6 +23,15 @@
             v-if="isOpen"
             class="filter-bar"
         >
+
+            <div v-if="showCategoryFilter" class="group">
+                <label for="category-select">Category</label>
+                <select id="category-select" :value="categoryValue" @change="$emit('update:category', $event.target.value)">
+                    <option value="ALL">All</option>
+                    <option value="MOVIE">Movies</option>
+                    <option value="TV_SHOW">TV Shows</option>
+                </select>
+            </div>
 
             <!-- Format -->
             <div class="group">
@@ -214,6 +222,14 @@ const props = defineProps({
         type: Boolean,
         default: false,
     },
+    showCategoryFilter: {
+        type: Boolean,
+        default: false,
+    },
+    categoryValue: {
+        type: String,
+        default: "ALL",
+    },
 });
 
 const emit = defineEmits([
@@ -221,6 +237,7 @@ const emit = defineEmits([
     "update:collection",
     "update:viewMode",
     "update:displayMode",
+    "update:category",
 ]);
 const isOpen = ref(false);
 

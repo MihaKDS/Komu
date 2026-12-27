@@ -152,7 +152,10 @@ function search() {
 
     searchTimeout = setTimeout(async () => {
         try {
-            results.value = await searchMedia(value);
+            const matches = await searchMedia(value);
+            results.value = matches.filter((media) =>
+                media.category === "MOVIE" || media.category === "TV_SHOW",
+            );
         } catch (error) {
             console.error("Failed to search media:", error);
             results.value = [];

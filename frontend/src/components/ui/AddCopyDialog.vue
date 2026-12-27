@@ -1,9 +1,10 @@
 <template>
-<div class="dialog-overlay">
-<div class="add-copy">
+<Teleport to="body">
+<div class="dialog-overlay" @click.self="emit('close')">
+<div class="add-copy" role="dialog" aria-modal="true" aria-labelledby="add-copy-title">
 
     <div class="dialog-header">
-        <h2>Add to Collection</h2>
+        <h2 id="add-copy-title">Add to Collection</h2>
 
         <button
             type="button"
@@ -266,7 +267,8 @@
     </section>
 
 </div>
-</div>    
+</div>
+</Teleport>
 </template>
 
 <script setup>
@@ -392,16 +394,31 @@ function removeItem(media) {
 <style scoped>
 .add-copy {
     width: min(100%, 620px);
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
 
     padding: 24px;
 
     color: var(--text);
-    background: var(--accent-bg);
+    background: var(--bg-card);
 
     border: 1px solid var(--border);
     border-radius: var(--radius);
 
     box-shadow: var(--shadow);
+}
+
+.dialog-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 3000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 20px;
+    background: rgb(0 0 0 / 65%);
 }
 
 

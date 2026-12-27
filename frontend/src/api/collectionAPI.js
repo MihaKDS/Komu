@@ -4,6 +4,10 @@ export function searchCollections(query) {
   return apiFetch(`/collections/search?query=${encodeURIComponent(query)}`);
 }
 
+export function getCollectionByTmdbId(tmdbId) {
+  return apiFetch(`/collections/tmdb/${tmdbId}`);
+}
+
 export function createCollection(collection) {
   return apiFetch("/collections", {
     method: "POST",

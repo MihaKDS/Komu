@@ -555,18 +555,14 @@ async function markListCompleted() {
     :media-items="sortedCollectionMedias"
 />
 
-<div
-    v-if="showAddCopy"
-    class="dialog-overlay"
-    @click.self="showAddCopy = false"
->
+<template v-if="showAddCopy">
     <AddCopyDialog
         :media="mediaDetails.media"
         :media-collection="mediaDetails.collection"
         @close="showAddCopy = false"
         @saved="loadMedia"
     />
-</div>
+</template>
 
 <div v-if="showNoteReview" class="dialog-overlay" @click.self="closeNoteReview">
     <section class="detail-modal-content note-review-modal" role="dialog" aria-modal="true" aria-labelledby="note-review-title">

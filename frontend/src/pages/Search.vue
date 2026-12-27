@@ -4,10 +4,6 @@
         <Breadcrumbs />
 
         <header class="search-header">
-            <h1>
-                Search {{ selectedCategory.toLowerCase() }}s
-            </h1>
-
             <SearchBar
                 @search="searchMedia"
             />
@@ -18,7 +14,9 @@
             class="search-controls"
         >
         <FilterBar
-            :category="selectedCategory"
+            :category="selectedCategory === 'ALL' ? 'MOVIE' : selectedCategory"
+            :category-value="selectedCategory"
+            show-category-filter
             :format="selectedFormat"
             marketplaceSearch
             :collection="collectionFilter"
@@ -28,6 +26,7 @@
             @update:collection="collectionFilter = $event"
             @update:viewMode="viewMode = $event"
             @update:displayMode="displayMode = $event"
+            @update:category="selectedCategory = $event"
         />
         </section>
 
@@ -89,11 +88,9 @@ const ownedMediaIds = ref(new Set());
 
 const searchText = ref("");
 
-const selectedCategory = ref(
-    (route.query.category || "MOVIE")
-        .toString()
-        .toUpperCase()
-);
+const allowedCategories = ["ALL", "MOVIE", "TV_SHOW"];
+const initialCategory = String(route.query.category || "ALL").toUpperCase();
+const selectedCategory = ref(allowedCategories.includes(initialCategory) ? initialCategory : "ALL");
 
 const selectedFormat = ref("ALL");
 const collectionFilter = ref("ALL");
@@ -146,11 +143,8 @@ function physicalCopyCount(mediaItem) {
 watch(
     () => route.query.category,
     (category) => {
-        selectedCategory.value = (
-            category || "MOVIE"
-        )
-            .toString()
-            .toUpperCase();
+        const requested = String(category || "ALL").toUpperCase();
+        selectedCategory.value = allowedCategories.includes(requested) ? requested : "ALL";
 
         if (selectedCategory.value !== "MOVIE") {
             collectionFilter.value = "ALL";
@@ -188,7 +182,7 @@ function shouldShowMedia(mediaItem) {
      */
 
     if (
-        selectedCategory.value &&
+        selectedCategory.value !== "ALL" &&
         mediaItem.category !== selectedCategory.value
     ) {
         return false;
@@ -258,6 +252,7 @@ function shouldShowMedia(mediaItem) {
 const filteredMediaFlat = computed(() => {
 
     return media.value
+        .filter((item) => item.category === "MOVIE" || item.category === "TV_SHOW")
         .filter((item) =>
             shouldShowMedia(item)
         )

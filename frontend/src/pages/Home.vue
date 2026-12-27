@@ -8,74 +8,11 @@
         <!-- Browse -->
         <section class="browse-section">
 
-            <h2>Browse</h2>
+            <h2><RouterLink to="/search" class="search-heading-link">Search</RouterLink></h2>
             <section class="home-search">
                 <AllMediaSearch />
             </section>
-            <div class="featured-sectors">
-                <RouterLink
-                    :to="{ path: '/search', query: { category: 'MOVIE' } }"
-                    class="sector-button"
-                >
-                    <span class="sector-icon">🎬</span>
 
-                    <span>
-                        <strong>Movies</strong>
-                        <small>Browse movies</small>
-                    </span>
-                </RouterLink>
-
-
-                <RouterLink
-                    :to="{ path: '/search', query: { category: 'TV_SHOW' } }"
-                    class="sector-button"
-                >
-                    <span class="sector-icon">📺</span>
-
-                    <span>
-                        <strong>TV Shows</strong>
-                        <small>Browse TV shows</small>
-                    </span>
-                </RouterLink>
-
-            </div>
-
-            <hr class="browse-divider">
-
-            <div class="sectors">
-                <RouterLink
-                    :to="{ path: '/search', query: { category: 'BOOK' } }"
-                    class="sector-button"
-                >
-                    <span class="sector-icon">📚</span>
-                    <span>
-                        <strong>Books</strong>
-                        <small>Browse books</small>
-                    </span>
-                </RouterLink>
-
-                <RouterLink
-                    :to="{ path: '/search', query: { category: 'COMIC' } }"
-                    class="sector-button"
-                >
-                    <span class="sector-icon">📖</span>
-                    <span>
-                        <strong>Comics</strong>
-                        <small>Browse comics</small>
-                    </span>
-                </RouterLink>
-
-                <RouterLink
-                    :to="{ path: '/search', query: { category: 'MUSIC' } }"
-                    class="sector-button"
-                >
-                    <span class="sector-icon">🎵</span>
-                    <span>
-                        <strong>Music</strong>
-                        <small>Browse music</small>
-                    </span>
-                </RouterLink>
-            </div>
 
         </section>
 
@@ -89,6 +26,17 @@
             <h2>Your Komu</h2>
 
             <div class="account-links">
+                <RouterLink
+                    to="/search"
+                    class="account-button"
+                >
+                    <span class="sector-icon" aria-hidden="true">&#128269;</span>
+                    <span>
+                        <strong>Search</strong>
+                        <small>Browse media in Komu</small>
+                    </span>
+                </RouterLink>
+
                 <RouterLink
                     to="/collection"
                     class="account-button"
@@ -212,6 +160,17 @@ const {
 .browse-section h2,
 .account-section h2 {
     margin-bottom: 16px;
+}
+
+.search-heading-link {
+    color: var(--accent);
+    text-decoration: none;
+}
+
+.search-heading-link:hover,
+.search-heading-link:focus-visible {
+    color: var(--accent-hover);
+    text-decoration: underline;
 }
 
 

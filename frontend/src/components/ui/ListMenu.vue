@@ -16,11 +16,15 @@
             <span v-else>{{ emptyLabel || "⋮" }}</span>
         </button>
 
-        <div
-            v-if="isOpen"
-            class="list-menu-panel"
-            role="menu"
-        >
+        <Teleport to="body">
+            <div
+                v-if="isOpen"
+                ref="panel"
+                class="list-menu-panel"
+                role="menu"
+                :style="panelStyle"
+                @click.stop
+            >
             <p
                 v-if="currentEntry"
                 class="current-status"
@@ -51,12 +55,13 @@
             </button>
 
             <p v-if="error" class="menu-error">{{ error }}</p>
-        </div>
+            </div>
+        </Teleport>
     </div>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useAuth } from "../../composables/useAuth.js";
 import { listStatusLabel, openListMenuId } from "../../services/listMenuState.js";
 import {
@@ -86,6 +91,8 @@ const props = defineProps({
 
 const { user } = useAuth();
 const root = ref(null);
+const panel = ref(null);
+const panelStyle = ref({ left: "-10000px", top: "-10000px" });
 const error = ref("");
 const isOpen = computed(() => openListMenuId.value === instanceId);
 const currentEntry = computed(() =>
@@ -100,17 +107,41 @@ function closeMenu() {
 }
 
 function handleOutsidePointer(event) {
-    if (isOpen.value && !root.value?.contains(event.target)) {
+    if (isOpen.value && !root.value?.contains(event.target) && !panel.value?.contains(event.target)) {
         closeMenu();
     }
 }
 
+async function positionPanel() {
+    await nextTick();
+    const trigger = root.value?.querySelector(".list-menu-trigger");
+    const menu = panel.value;
+    if (!trigger || !menu || !isOpen.value) return;
+
+    const anchor = trigger.getBoundingClientRect();
+    const bounds = menu.getBoundingClientRect();
+    const margin = 12;
+    const left = Math.max(margin, Math.min(anchor.left, window.innerWidth - bounds.width - margin));
+    const below = window.innerHeight - anchor.bottom - 8;
+    const above = anchor.top - 8;
+    const preferredTop = below >= bounds.height || below >= above
+        ? anchor.bottom + 5
+        : anchor.top - bounds.height - 5;
+    const top = Math.max(margin, Math.min(preferredTop, window.innerHeight - bounds.height - margin));
+
+    panelStyle.value = { left: `${left}px`, top: `${top}px` };
+}
+
 onMounted(() => {
     document.addEventListener("pointerdown", handleOutsidePointer);
+    window.addEventListener("resize", positionPanel);
+    window.addEventListener("scroll", positionPanel, true);
 });
 
 onBeforeUnmount(() => {
     document.removeEventListener("pointerdown", handleOutsidePointer);
+    window.removeEventListener("resize", positionPanel);
+    window.removeEventListener("scroll", positionPanel, true);
     closeMenu();
 });
 
@@ -141,8 +172,11 @@ async function toggleMenu() {
     }
 
     openListMenuId.value = instanceId;
+    panelStyle.value = { left: "-10000px", top: "-10000px" };
+    await positionPanel();
     try {
         await loadMyLists();
+        await positionPanel();
     } catch (err) {
         error.value = err.message || "Unable to load your lists.";
     }
@@ -212,14 +246,12 @@ async function removeFromList() {
 }
 
 .list-menu-panel {
-    position: absolute;
-    top: calc(100% + 5px);
-    right: 0;
+    position: fixed;
     z-index: 1001;
     display: flex;
     flex-direction: column;
     width: max-content;
-    min-width: 190px;
+    min-width: min(190px, calc(100vw - 24px));
     max-width: min(260px, calc(100vw - 24px));
     padding: 5px;
     background: var(--bg-secondary);

@@ -7,6 +7,9 @@
     >
         <article :class="['media-card', { 'is-collection': media.isCollectionGroup }]">
         <div class="poster-wrap">
+            <span v-if="['MOVIE', 'TV_SHOW'].includes(media.category)" class="media-category-badge">
+                {{ media.category === 'TV_SHOW' ? 'TV Show' : 'Movie' }}
+            </span>
             <div v-if="media.isCollectionGroup && mode !== 'search'" class="collection-visual-wrap">
                 <PhysicalMediaVisual
                     variant="collection"
@@ -337,6 +340,26 @@ watch(
     isolation: isolate;
 }
 
+.media-category-badge {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 2;
+    max-width: calc(100% - 64px);
+    padding: 4px 7px;
+    overflow: hidden;
+    color: #fff;
+    background: rgba(20, 24, 32, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
 .media-card.is-collection .poster-wrap::before,
 .media-card.is-collection .poster-wrap::after {
     position: absolute;
@@ -413,7 +436,7 @@ watch(
 
 .collection-count {
     position: absolute;
-    top: 8px;
+    top: 34px;
     left: 8px;
     padding: 5px 7px;
 }

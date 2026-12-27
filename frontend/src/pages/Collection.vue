@@ -67,7 +67,7 @@
             <MediaSearch :category="selectedCategory" @selected="selectMedia" />
         </section>
     </div>
-    <AddCopyDialog v-if="selectedMedia" :media="selectedMedia" @close="selectedMedia = null" @saved="loadCollection" />
+    <AddCopyDialog v-if="selectedMedia" :media="selectedMedia" :media-collection="selectedMediaCollection" @close="selectedMedia = null; selectedMediaCollection = null" @saved="loadCollection" />
     <ShareCollectionDialog v-model="showShareDialog" />
 </template>
 
@@ -83,6 +83,7 @@ import AddCopyDialog from "../components/ui/AddCopyDialog.vue";
 import ShareCollectionDialog from "../components/ui/ShareCollectionDialog.vue";
 import MediaSearch from "../components/media/MediaSearch.vue";
 import { getMyCopies } from "../api/copyAPI.js";
+import { getMedia } from "../api/mediaAPI.js";
 
 const router = useRouter();
 const loading = ref(true);
@@ -91,9 +92,10 @@ const search = ref("");
 const showShareDialog = ref(false);
 const showMediaPicker = ref(false);
 const selectedMedia = ref(null);
+const selectedMediaCollection = ref(null);
 const selectedFormat = ref("ALL");
 const selectedCategory = ref("MOVIE");
-const categories = ["MOVIE", "TV_SHOW", "BOOK", "COMIC", "MUSIC"];
+const categories = ["MOVIE", "TV_SHOW"];
 
 async function loadCollection() {
     loading.value = true;
@@ -109,9 +111,17 @@ async function loadCollection() {
 
 onMounted(loadCollection);
 
-function selectMedia(media) {
+async function selectMedia(media) {
     showMediaPicker.value = false;
-    selectedMedia.value = media;
+    try {
+        const details = await getMedia(media.id);
+        selectedMedia.value = details.media;
+        selectedMediaCollection.value = details.collection;
+    } catch (error) {
+        console.error("Failed to load media details:", error);
+        selectedMedia.value = media;
+        selectedMediaCollection.value = null;
+    }
 }
 
 function isCurrentlyForSale(copy) {

@@ -3,31 +3,17 @@
         <Breadcrumbs title="Add Media" />
         <h1>Add {{ categoryLabel }}</h1>
         <p class="help-text">
-            Add a movie, TV show, book, comic, or music title to Komu.
+            Add a movie or TV show to Komu.
         </p>
 
         <section v-if="!categorySelected" class="category-section">
             <h2>What do you want to add?</h2>
             <div class="category-buttons">
-                <button type="button" class="category-button" @click="selectCategory('BOOK')">
-                    <span class="category-icon">📚</span>
-                    <span>Book</span>
-                </button>
-                <button type="button" class="category-button" @click="selectCategory('COMIC')">
-                    <span class="category-icon">📖</span>
-                    <span>Comic</span>
-                </button>
-                <button type="button" class="category-button" @click="selectCategory('MUSIC')">
-                    <span class="category-icon">🎵</span>
-                    <span>Music</span>
-                </button>
                 <button type="button" class="category-button" @click="selectCategory('MOVIE')">
-                    <span class="category-icon">🎬</span>
-                    <span>Movie</span>
+                    <span class="category-icon" aria-hidden="true">&#127916;</span><span>Movie</span>
                 </button>
                 <button type="button" class="category-button" @click="selectCategory('TV_SHOW')">
-                    <span class="category-icon">📺</span>
-                    <span>TV Show</span>
+                    <span class="category-icon" aria-hidden="true">&#128250;</span><span>TV Show</span>
                 </button>
             </div>
         </section>
@@ -320,6 +306,11 @@
                             <div>
                                 <strong>{{ selectedTmdbMovie.title }}</strong>
                                 <p>{{ selectedTmdbMovie.releaseYear || "Unknown year" }}</p>
+                                <span v-if="existingTmdbMediaForSelected" class="tmdb-existing-indicator">
+                                    <span class="collection-existing-check" aria-hidden="true">&#10003;</span>
+                                    Already in Komu
+                                    <button type="button" class="open-existing-media" @click="openExistingTmdbMovie">Open in Komu</button>
+                                </span>
                             </div>
                         </div>
 
@@ -333,7 +324,13 @@
                                 <p>Select the movies you want to import:</p>
                                 <div v-for="movie in tmdbCollectionMovies" :key="movie.id" class="collection-movie-card">
                                     <label>
-                                        <input v-model="selectedCollectionMovieIds" type="checkbox" :value="movie.id">
+                                        <input
+                                            type="checkbox"
+                                            :checked="isExistingCollectionMovie(movie.id) || selectedCollectionMovieIds.includes(movie.id)"
+                                            :disabled="isExistingCollectionMovie(movie.id)"
+                                            @change="toggleCollectionMovie(movie.id, $event.target.checked)"
+                                        >
+                                        <span v-if="isExistingCollectionMovie(movie.id)" class="collection-existing-check" aria-label="Already in collection">&#10003;</span>
                                         <img v-if="movie.poster" :src="movie.poster" :alt="movie.title">
                                         <div>
                                             <strong>{{ movie.title }}</strong>
@@ -343,6 +340,9 @@
                                 </div>
                                 <p class="selection-count">
                                     {{ selectedCollectionMovieIds.length }} movie(s) selected for import
+                                </p>
+                                <p v-if="tmdbCollectionMovies.length && selectedCollectionMovieIds.length === 0" class="selection-count">
+                                    All movies in this collection are already in Komu.
                                 </p>
                             </div>
                         </div>
@@ -819,9 +819,10 @@ import { useRoute, useRouter } from "vue-router";
 
 import Breadcrumbs from "../layout/Breadcrumbs.vue";
 
-import { createCollection } from "../../api/collectionAPI.js";
+import { createCollection, getCollectionByTmdbId } from "../../api/collectionAPI.js";
 
-import { createMedia } from "../../api/mediaAPI.js";
+import { createMedia, getAllMedia } from "../../api/mediaAPI.js";
+import { isFutureReleaseDate } from "../../utils/tmdbImportUtils.js";
 
 import {
     getTmdbCollection,
@@ -920,6 +921,8 @@ const tmdbCollectionMovies = ref([]);
 const importCollection = ref(false);
 
 const selectedCollectionMovieIds = ref([]);
+const existingCollectionMovieIds = ref([]);
+const existingTmdbMedia = ref([]);
 
 const importingTmdb = ref(false);
 
@@ -1047,6 +1050,8 @@ const categoryLabel = computed(() => {
 
 function selectCategory(category) {
 
+    const incomingTitle = String(route.query.title || "");
+
     form.category = category;
 
     categorySelected.value = true;
@@ -1054,6 +1059,8 @@ function selectCategory(category) {
     error.value = "";
 
     resetFormMetadata();
+
+    form.title = incomingTitle;
 
 }
 
@@ -1134,6 +1141,29 @@ function closeTmdbImport() {
 
 }
 
+function isExistingCollectionMovie(movieId) {
+    return existingCollectionMovieIds.value.includes(Number(movieId));
+}
+
+function toggleCollectionMovie(movieId, checked) {
+    if (isExistingCollectionMovie(movieId)) return;
+    const ids = new Set(selectedCollectionMovieIds.value);
+    if (checked) ids.add(movieId);
+    else ids.delete(movieId);
+    selectedCollectionMovieIds.value = [...ids];
+}
+
+const existingTmdbMediaForSelected = computed(() =>
+    existingTmdbMedia.value.find((media) => Number(media.tmdbId) === Number(selectedTmdbMovie.value?.id)) || null,
+);
+
+function openExistingTmdbMovie() {
+    const media = existingTmdbMediaForSelected.value;
+    if (!media) return;
+    closeTmdbImport();
+    router.push({ name: "media", params: { id: media.id }, query: { category: "MOVIE" } });
+}
+
 async function searchTmdb() {
 
     tmdbError.value = "";
@@ -1177,10 +1207,12 @@ async function selectTmdbItem(item) {
 
     try {
         if (form.category === "MOVIE") {
+            existingTmdbMedia.value = [];
             const details = await getTmdbMovieDetails(item.id);
             const data = details?.movie ?? details;
 
             selectedTmdbMovie.value = data;
+            existingTmdbMedia.value = await getAllMedia();
             tmdbCollection.value = data.belongsToCollection
                 ? {
                     id: data.belongsToCollection.id,
@@ -1193,6 +1225,7 @@ async function selectTmdbItem(item) {
 
             tmdbCollectionMovies.value = [];
             selectedCollectionMovieIds.value = [];
+            existingCollectionMovieIds.value = [];
             importCollection.value = false;
 
             if (tmdbCollection.value) {
@@ -1206,7 +1239,9 @@ async function selectTmdbItem(item) {
                         : null,
                 };
 
-                tmdbCollectionMovies.value = (collection.parts || []).map((part) => ({
+                tmdbCollectionMovies.value = (collection.parts || [])
+                    .filter((part) => !isFutureReleaseDate(part.release_date))
+                    .map((part) => ({
                     id: part.id,
                     title: part.title,
                     description: part.description || "",
@@ -1218,11 +1253,17 @@ async function selectTmdbItem(item) {
                     languages: part.original_language
                         ? [part.original_language]
                         : [],
-                }));
-
-                selectedCollectionMovieIds.value = tmdbCollectionMovies.value.map(
-                    (collectionMovie) => collectionMovie.id,
+                    }));
+                const existingCollection = await getCollectionByTmdbId(collection.id);
+                const memberIds = new Set(
+                    (existingCollection?.medias || []).map((media) => Number(media.tmdbId)).filter(Boolean),
                 );
+                existingCollectionMovieIds.value = tmdbCollectionMovies.value
+                    .filter((movie) => memberIds.has(Number(movie.id)))
+                    .map((movie) => movie.id);
+                selectedCollectionMovieIds.value = tmdbCollectionMovies.value
+                    .filter((movie) => !memberIds.has(Number(movie.id)))
+                    .map((movie) => movie.id);
                 importCollection.value = true;
             }
         } else {
@@ -1254,6 +1295,10 @@ function resetTmdb() {
     tmdbCollection.value = null;
 
     tmdbCollectionMovies.value = [];
+
+    existingCollectionMovieIds.value = [];
+
+    existingTmdbMedia.value = [];
 
     selectedCollectionMovieIds.value = [];
 
@@ -1798,7 +1843,7 @@ onMounted(() => {
 
     loadRecentValues();
 
-    if (route.query.category) {
+    if (["MOVIE", "TV_SHOW"].includes(String(route.query.category || "").toUpperCase())) {
         form.category = String(route.query.category).toUpperCase();
         categorySelected.value = true;
     }
@@ -2047,6 +2092,8 @@ onMounted(() => {
 .selected-movie img { width: 60px; height: 88px; object-fit: cover; border-radius: 3px; }
 .selected-movie strong { color: var(--text-h); font-size: 14px; }
 .selected-movie p { margin: 4px 0 0; color: var(--text-muted); font-size: 12px; }
+.tmdb-existing-indicator { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-top: 6px; color: var(--text-muted); font-size: 11px; }
+.open-existing-media { padding: 3px 6px; color: var(--accent); background: transparent; border: 1px solid var(--border); border-radius: var(--radius-small); font: inherit; cursor: pointer; }
 .tmdb-collection { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
 .checkbox-label { display: flex; align-items: center; gap: 7px; color: var(--text); font-size: 13px; cursor: pointer; }
 .checkbox-label input { width: auto; }
@@ -2056,6 +2103,9 @@ onMounted(() => {
 .collection-movie-card label { display: flex; align-items: center; gap: 8px; padding: 6px; color: var(--text); background: transparent; border: 1px solid transparent; border-radius: var(--radius-small); cursor: pointer; }
 .collection-movie-card label:hover { background: var(--bg-hover); border-color: var(--border); }
 .collection-movie-card input { width: auto; }
+.collection-existing-check { color: #2e9b55 !important; font-size: 15px !important; font-weight: 700; }
+.tmdb-existing-indicator { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-top: 6px; color: var(--text-muted); font-size: 11px; }
+.open-existing-media { padding: 3px 6px; color: var(--accent); background: transparent; border: 1px solid var(--border); border-radius: var(--radius-small); font: inherit; cursor: pointer; }
 .collection-movie-card img { width: 34px; height: 50px; object-fit: cover; border-radius: 2px; }
 .collection-movie-card label > div { display: flex; flex-direction: column; gap: 2px; }
 .collection-movie-card strong { color: var(--text-h); font-size: 12px; }
