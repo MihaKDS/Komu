@@ -15,7 +15,10 @@ mkdirSync(uploadDir, { recursive: true });
 
 app.use('/uploads/covers', express.static(uploadDir));
   app.enableCors({
-    origin: 'http://localhost:5173',
+    origin: [
+      'http://localhost:5173',
+      'https://localhost',
+    ],
     credentials: true,
   });
 
